@@ -1,0 +1,86 @@
+== '''Setup''' ==
+
+ Backup production database (kosodateswitch_db), import it to the local machine using the command below and double check the number of akachan flat entries
+  psql >> \i /[file_path]/[dump]/[file_name].sql
+ Find and copy the latest akatyan_flat_additions_YYYYMMDD.csv from /db/data
+ Duplicate it and rename it to contain the current date 
+ Remove the data from the file, except the headers
+ Open the file sent and the new renamed file
+
+
+
+== '''Building the import file''' ==
+
+ Name reading will only be treated for the cases below. Anything different will cause an error at the time of the import
+ あ-ん ア-ン ｱ-ﾝ " " ァ ヴ ０−９ 0−9 １２３４５６７８９０ ー / "･" 1 "/\r\n\cM\cJ/" ( ) ＊ （ ） 「 」 ・ "　" ｰ ｮ ﾞ ｪ ﾟ ? \ "　" "/\s/"
+
+ Amenities
+ The values below are accepted as "true" for the presence of the amenity. Anything else is ignored.
+ If there are written comments indicating the presence of the amenity; replace it by one of the following:
+ ['○', 'O', 'o', '*', 'Y', 'y', '有'] OR Number (hankaku|zenkaku)
+
+* Copying the columns
+# Copy 名称 and 名称カナ from the original file to the new import file
+# Set ジャンル column to 赤ちゃん・ふらっと for all rows in the new import file
+# Copy 〒 and 住所 from the original file to the new import file
+# 電話番号, 概要 and	料金 are not usually present in the original file. But if they are copy the corresponding values to the new import file
+# Copy 休日 from the original file to the new import file
+# Generate 営業時間 buy concatenating 施設利用可能日 + 施設利用可能時間 from the original file
+##  use =CONCATENATE(V2;W2)* on the original file ( the actual columns may vary)
+## On the new import file use "Paste Special..." then on the "Paste Special" options uncheck "Paste all" and uncheck "Formulas" then press "OK"
+# Copy HP from the original file to the new import file
+# Copy 備考 from the original file to the new import file
+# Set up the available amenities
+## Copy おむつ替え設備 from the original file to おむつ替え in the new import file
+## Copy 授乳スペース from the original file to 授乳 in the new import file
+## The amenities: 車椅子対応	駐車場	BBQ	キャンプ	バードウォッチング	芝生	水遊び	花見	紅葉	サイクリング	磯・親水護岸	釣り	砂浜（潮干狩り are usually not present in the original file but if they are copy the respective present ones to the new import file
+## Copy 給湯設備 from the original file to 給湯設備 in the new import file
+## 代替措置 is not an amenities so it is not imported by the system. Just ignore it
+## Copy ダストボックス from the original file to ダストボックス in the new import file
+## Copy 手洗い設備 from the original file to 手洗い設備 in the new import file
+## Copy 冷暖房 from the original file to 冷暖房 in the new import file
+## Copy 乳幼児を連れて利用できるトイレ from the original file to 乳幼児を連れて利用できるトイレ in the new import file
+## その他設備 is not an amenities so it is not imported by the system. Just ignore it
+
+
+== '''Pre-Import''' ==
+
+# Do a test import in the local machine
+ rake admin:locations:load  filename="akatyan_flat_additions_YYYYMMDD.csv"
+## Report and fix possible errors on the data. Errors are inclusive but not limited to the described in steps 1A and 1B. Sometimes there is also missing data, like missing HP or missing 〒.
+## Report if any location was updated instead of created or created instead of updated. The original file usually show the locations to be added or updated
+# Commit the file to import
+s vn commit -m "Added import file for data received in YYYYMMDD. refs #NNNN" db/data/akatyan_flat_additions_YYYYMMDD.csv
+
+
+== '''Import''' ==
+
+* Import in the production environment
+ ssh flexmini
+ sudo su -
+ su kosodateswitch -
+ cd /var/www/vhosts/kosodateswitch.jp/rails
+ svn update
+ RAILS_ENV=production rake admin:locations:load[akatyan_flat_additions_YYYYMMDD.csv]
+
+== '''Post-importing''' ==
+
+* Check geocoding A
+A) Run RAILS_ENV=production rake admin:locations:distances<br>
+B) Open the file /var/www/vhosts/kosodateswitch.jp/rails/db/data/distances an verify the last entries<br>
+C) If there are locations farther than 1000km check them by searching by name in the application.<br>
+D) if there are errors log into https://secure.kosodateswitch.jp/app/admin/locations and fix the locations manually (see below).
+
+To fix locations manually:
+# Copy address to clipboard.
+# Move pin to correct position (address gets changed!).
+# Paste address back.
+# Save.
+
+<strike>
+* Alternatively, Check geocoding B (DEPRECATED)
+A) Open the application and zoom out to the maximum allowed and verify visually if there are some entries near Africa (Latitude and Logitude equal 0)<br>
+B) Open the application console and type Location.all(:conditions => {:latitude => 0}).map(&:name) to show the location names that where not geocoded<br>
+C) Go to https://secure.kosodateswitch.jp/app/admin/locations. The password and user are stored on password gorilla under Flex Mini > Tokyo Kosodate Switch > Location admin access<br>
+D) Find the location by name and edit the location manually. After editing the location using the map marker paste again the address given and save it
+</strike>

@@ -1,0 +1,49 @@
+== Add authentication setting to the service ==
+
+ $ sudo vim /var/www/vhosts/mhl-hd.com/subdomains/<subdomain>/conf/vhost.conf
+
+Add the following settings. Change AuthName "WIKI" -> "NEWAPP"
+
+ # Basic Authentication
+ <Location />
+ 	AuthType     Digest
+ 	AuthName     "WIKI"
+ 	AuthUserFile /var/www/vhosts/mhl-hd.com/pd/htdigest
+ 	require      valid-user
+ </Location>
+
+refs. [wiki.mhl-hd.com, rey.mhl-hd.com]
+
+'''Apply configuration file'''
+
+ $ sudo /usr/local/psa/admin/sbin/websrvmng --reconfigure-vhost --vhost-name=mhl-hd.com
+
+=== httpd2 : For another apache instance ===
+
+ $ sudo vim /etc/httpd2/sites-available/eyenote.jp
+ $ sudo /usr/sbin/apachectl -d /etc/httpd2 -k graceful
+
+== Add user and password for the authentication ==
+
+prepare new password
+
+On your Mac
+
+ [localhost]$ pwgen -yB
+
+'''Add a user to htdigest file'''
+
+''[IMPORTANT]''
+
+Backup is recommended.
+
+Don't use c option for htdigest command. (It removes the file.)
+
+ $ sudo cat /var/www/vhosts/mhl-hd.com/pd/htdigest
+ $ sudo htdigest /var/www/vhosts/mhl-hd.com/pd/htdigest <AuthName> <user name>
+
+Check again.
+
+ $ sudo cat /var/www/vhosts/mhl-hd.com/pd/htdigest
+
+And then check login the site.

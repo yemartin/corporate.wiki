@@ -1,0 +1,45 @@
+=== Block ===
+
+To block an IP address at the firewall level (more effective and faster than changing Apache configuration).
+
+ # Block all packets from a given IP address
+ # (Replace xxx.xxx.xxx.xxx by IP address)
+ 
+ $ sudo /sbin/iptables -A INPUT -s xxx.xxx.xxx.xxx -j DROP
+
+
+=== Check ===
+
+To consult the current blocks and other iptables rules:
+
+ # Check current blocks
+ 
+ $ sudo /sbin/iptables -L -n
+ Chain INPUT (policy ACCEPT)
+ target     prot opt source               destination         
+ DROP       all  --  xxx.xxx.xxx.xxx       0.0.0.0/0           
+ 
+ Chain FORWARD (policy ACCEPT)
+ target     prot opt source               destination         
+ 
+ Chain OUTPUT (policy ACCEPT)
+ target     prot opt source               destination         
+
+
+=== Unblock ===
+
+To remove this block:
+
+ # Remove block
+ # (Replace xxx.xxx.xxx.xxx by IP address)
+ 
+ $ sudo /sbin/iptables -D INPUT -s xxx.xxx.xxx.xxx -j DROP
+
+
+=== Make permanent ===
+
+These settings are temporary. To make them permanent, save them:
+
+ # Save the iptables settings
+ 
+ $ service iptables save

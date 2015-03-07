@@ -1,0 +1,125 @@
+'''Things to do before you start'''
+ gem install capistrano
+ gem install capistrano-ext
+ capify .
+ Update deploy.rb /deploy directory files, i.e. production.rb and stataging.rb
+
+'''Setup'''
+
+''Server''
+ 1) Create the domain or subdomain in Plesk, take note of the user_id
+  1. /bin/bash
+ 2) cd /var/www/vhost/domain/ or cd /var/www/vhost/parent_domain/subdomains/sub_domain/
+ 3) sudo mkdir rails
+ 4) sudo chmod 770 rails/
+ 5) sudo chown admin_mhlhd:psaserv rails/
+ 6) cd conf
+ 7) sudo vi vhost.conf
+  1. copy for another domain or subdomain example 
+   1. sudo cp -a /var/www/vhosts/mediweb.co.jp/.ssh .
+  2. make sure the rails directory is correct
+ 8)  Make sure the httpd.include has the vhost inclusion
+  1. sudo /usr/local/psa/admin/sbin/websrvmng --reconfigure-vhost --vhost-name=commuko.com
+ 9) to deploy your domain must have your public key
+  1. Verify if the domain has the .ssh directory with the shared public keys
+  2. Verify if the user and group are correct
+  3. Verify if permissions are correct
+  4. Possibly copy the .ssh directory and contents from other domain (NOT for subdomain)
+   1. cd /var/www/vhost/domain/ or cd /var/www/vhost/parent_domain/subdomains/sub_domain/ 
+   2. sudo cp -a /var/www/vhosts/mediweb.co.jp/.ssh .
+   3. Change owner
+    1. sudo chown admin_mhlhd:psaserv .ssh/
+    2.  sudo chown -R commuko .ssh/
+ 10) create .passenger file
+
+''Local Machine''
+ 11) Update the config/deploy.rb file
+ 12) Update the config/deploy/production.rb and config/deploy/staging.rb if any in the config/deploy directory
+ 13) Make sure you are on the master branch and master is updated
+  1. git co master
+  2. git pull
+ 14) Deployment procedure
+  1. cap [environment] deploy:setup
+  2. cap [environment] deploy:check
+   1. If database migration if sqlite
+    1. cd [domain or subdomain path]/rails/shared/data/
+    2. sudo cp /var/www/vhosts/mediweb.co.jp/subdomains/tcode/rails/current/db/data/* .
+    3. Check user:group and permissions
+     1. sudo chown admin_mhlhd:psacln production.sqlite3 
+   2. if rvm issues
+    1. cd /var/www/vhosts/mediweb.co.jp/
+    2. cp -a .profile ../mhl-hd.com/ (ONLY FOR DOMAINS, NOT SUBDOMAINS)
+   3. the user for the domain should have permission to deploy
+    1. sudo vi /	etc/group
+    2. add admin_mhlhd to rvm group. Update and save the group file
+   4. ssh: git.mh-hd.com: Name or service not known issue due to change of git server name
+    1. Go to the .ssh/ folder and look into the known_hosts file
+    2. Verify if the git.mhl-hd.com entry exist if not just copy the one from the previous git.mediweb.co.jp entry 
+    3. try to log in to the server as git >> ssh -l git git.mhl-hd.com
+     1. ssh git.mhl-hd.com will login as the user for the domain (and probably require password)
+    4. ssh -l git git.mhl-hd.com (will login as git, if the know_hosts has its entry no password will be required)
+  3. cap [environment] deploy:migrations
+   1. If it is a database migration you should change the user name in the dump file and run it as progress user of the database
+    1. Make a dump from production and transmodify it
+    2. Change file OWNER TO mhlhd_reyuser; => to the correct user name
+    3. In the stating If you need to drop the database, first delete the user
+    4. copy the transmodified database to /tmp
+     1. the posgress user will need access to the folder where the dump file is
+    5. Login to the progress db or the  mhlhd_rey_user and imprt the dump
+     1. sudo su - postgres
+     2. psql -h localhost -p 5432 -U mhlhd_rey mhlhd_rey_staging
+     3. \c [database name]
+     4. \i /tmp/dump.sql
+   2. deploy:migrations should/might be not necessary if it is a migration  from databases
+  4. cap [environment] deploy
+   1. If rails does not start some gem could be missing
+   2. Be sure to use the correct ruby to install the gem
+    1. gem install iconv (as root?)
+  5. copy assets, press and uploads folder
+   1.  sudo cp -R /var/www/vhosts/rey.co.jp/spree/shared/system/uploads/* uploads/
+   2.  sudo cp -R /var/www/vhosts/rey.co.jp/spree/shared/system/assets/press/* press/
+   3. sudo cp -R /var/www/vhosts/rey.co.jp/spree/shared/system/assets/products/* products/
+   4. sudo chown -R admin_mhlhd:psacln press/
+   5. sudo chown -R admin_mhlhd:psacln products/
+
+'''Passanger standalone for rails 3 applications'''
+ 1) In the domain/conf dirctory, file vhost.conf add
+  PassengerEnabled off
+  ProxyPass / http://127.0.0.1:3030/
+  ProxyPassReverse / http://127.0.0.1:3030/
+ 2) Reload configurations
+  sudo /usr/local/psa/admin/sbin/websrvmng --reconfigure-vhost --vhost-name=mhl-hd.com
+ 3) Log in as the user that has rvm privileges
+  sudo su - admin_mhlhd(the '-' option brings the rvm path)
+  1. rvm  1.8.7@rails3 
+  2. ps aux |grep nginx
+  3. If it fails creating the .passenger directory
+   1. Create the directory
+   2. Give ownership to the  admin_mhlhd user 
+ 4) Start passenger / Stop passenger
+  1. To start it 
+   1. Go to the domain/rails/current directory
+   2. passenger start -p 3030 -e production -d
+   3. -e defines the environment. By default passenger standalone uses development
+   4. -d makes it run as a demon
+  2. To stop passenger
+   1. Go to the domain/rails/current directory
+   2. passenger stop -p 3030 
+   3. If stopping fails get the process id ps aux and kill it. Be careful not to kill the wrong process.
+
+
+'''Other thing you might find usefull'''
+ if there are problems with the previous releases delete:
+  sudo rm -rf /var/www/vhosts/mhl-hd.com/subdomains/rey/spree/*
+  sudo rm -rf /var/www/vhosts/mhl-hd.com/subdomains/eyenote/rails/*
+
+ Check Inodes:
+  df -h df -ih
+ 
+ Check your ~/.ssh/config
+
+ try to login to the domain
+  $ ssh -l admin_mhlhd commuko.mhl-hd.com
+
+ try to login to the repository
+  ssh -l git git@git.mhl-hd.com
